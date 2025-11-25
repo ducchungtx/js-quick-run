@@ -1,26 +1,108 @@
-// The module 'vscode' contains the VS Code extensibility API
-// Import the module and reference it with the alias vscode in your code below
 import * as vscode from 'vscode';
+import { detectScriptType } from './utils/detector';
+import { runSandboxCode } from './runner/sandboxRunner';
+import { runNodeCode } from './runner/nodeRunner';
 
-// This method is called when your extension is activated
-// Your extension is activated the very first time the command is executed
-export function activate(context: vscode.ExtensionContext) {
+// Output channel for displaying results
+let outputChannel: vscode.OutputChannel;
 
-	// Use the console to output diagnostic information (console.log) and errors (console.error)
-	// This line of code will only be executed once when your extension is activated
-	console.log('Congratulations, your extension "js-quick-run" is now active!');
+/**
+ * Get the selected text from the active editor
+ */
+function getSelectedText(): string | null {
+	const editor = vscode.window.activeTextEditor;
+	if (!editor) {
+		return null;
+	}
 
-	// The command has been defined in the package.json file
-	// Now provide the implementation of the command with registerCommand
-	// The commandId parameter must match the command field in package.json
-	const disposable = vscode.commands.registerCommand('js-quick-run.helloWorld', () => {
-		// The code you place here will be executed every time your command is executed
-		// Display a message box to the user
-		vscode.window.showInformationMessage('Hello World from JS Quick Run!');
-	});
+	const selection = editor.selection;
+	if (selection.isEmpty) {
+		return null;
+	}
 
-	context.subscriptions.push(disposable);
+	return editor.document.getText(selection);
 }
 
-// This method is called when your extension is deactivated
-export function deactivate() {}
+/**
+ * Get the entire content of the active file
+ */
+function getActiveFileContent(): string | null {
+	const editor = vscode.window.activeTextEditor;
+	if (!editor) {
+		return null;
+	}
+
+	return editor.document.getText();
+}
+
+/**
+ * Run code with appropriate runner based on detection
+ */
+async function runCode(code: string) {
+	if (!code || code.trim().length === 0) {
+		vscode.window.showWarningMessage('No code to run');
+		return;
+	}
+
+	// Clear previous output
+	outputChannel.clear();
+	outputChannel.show(true);
+	outputChannel.appendLine('=== JS Quick Run Output ===');
+	outputChannel.appendLine('');
+
+	// Detect script type
+	const scriptType = detectScriptType(code);
+	outputChannel.appendLine(`Detected: ${scriptType === 'node' ? 'Node.js' : 'JavaScript Sandbox'}`);
+	outputChannel.appendLine('');
+
+	// Run with appropriate runner
+	if (scriptType === 'node') {
+		await runNodeCode(code, outputChannel);
+	} else {
+		await runSandboxCode(code, outputChannel);
+	}
+}
+
+/**
+ * Activate extension
+ */
+export function activate(context: vscode.ExtensionContext) {
+	console.log('JS Quick Run extension is now active!');
+
+	// Create output channel
+	outputChannel = vscode.window.createOutputChannel('JS Quick Run Output');
+
+	// Register command: Run Selection
+	const runSelectionCommand = vscode.commands.registerCommand('jsQuickRun.runSelection', async () => {
+		const selectedText = getSelectedText();
+		if (!selectedText) {
+			vscode.window.showWarningMessage('Please select some code to run');
+			return;
+		}
+		await runCode(selectedText);
+	});
+
+	// Register command: Run File
+	const runFileCommand = vscode.commands.registerCommand('jsQuickRun.runFile', async () => {
+		const fileContent = getActiveFileContent();
+		if (!fileContent) {
+			vscode.window.showWarningMessage('No active file to run');
+			return;
+		}
+		await runCode(fileContent);
+	});
+
+	// Add to subscriptions
+	context.subscriptions.push(runSelectionCommand);
+	context.subscriptions.push(runFileCommand);
+	context.subscriptions.push(outputChannel);
+}
+
+/**
+ * Deactivate extension
+ */
+export function deactivate() {
+	if (outputChannel) {
+		outputChannel.dispose();
+	}
+}

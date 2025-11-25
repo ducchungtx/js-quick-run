@@ -3,19 +3,44 @@
   "displayName": "JS Quick Run",
   "description": "JS Quick Run is a lightweight Visual Studio Code extension that lets developers instantly execute JavaScript and Node.js code directly inside the editor. Run selected code or entire files with a single command—perfect for quick testing, prototyping, and debugging small scripts without leaving VS Code.",
   "version": "0.0.1",
+  "license": "MIT",
   "engines": {
     "vscode": "^1.106.1"
   },
   "categories": [
     "Other"
   ],
-  "activationEvents": [],
+  "activationEvents": [
+    "onCommand:jsQuickRun.runSelection",
+    "onCommand:jsQuickRun.runFile"
+  ],
   "main": "./dist/extension.js",
   "contributes": {
     "commands": [
       {
-        "command": "js-quick-run.helloWorld",
-        "title": "Hello World"
+        "command": "jsQuickRun.runSelection",
+        "title": "Run Selection"
+      },
+      {
+        "command": "jsQuickRun.runFile",
+        "title": "Run File"
+      }
+    ],
+    "menus": {
+      "editor/context": [
+        {
+          "command": "jsQuickRun.runSelection",
+          "when": "editorHasSelection && (editorLangId == 'javascript' || editorLangId == 'javascriptreact' || editorLangId == 'typescript' || editorLangId == 'typescriptreact')",
+          "group": "navigation"
+        }
+      ]
+    },
+    "keybindings": [
+      {
+        "command": "jsQuickRun.runFile",
+        "key": "ctrl+alt+r",
+        "mac": "cmd+alt+r",
+        "when": "editorTextFocus && (editorLangId == 'javascript' || editorLangId == 'javascriptreact' || editorLangId == 'typescript' || editorLangId == 'typescriptreact')"
       }
     ]
   },
